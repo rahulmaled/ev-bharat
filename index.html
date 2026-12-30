@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#102b40">
+<meta name="theme-color" content="#07131d">
 <title>EV BHARAT | EV Charging India</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -19,6 +19,24 @@ header{background:var(--navy);color:#fff;padding:16px max(5%,calc((100% - 1160px
 footer{background:var(--navy);color:white;padding:32px 22px}.footer-inner{max-width:1160px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.footer-inner p{font-size:12px;color:#b9cfc7}
 @media(max-width:850px){.hero-inner{grid-template-columns:1fr}.hero-art{min-height:220px}.network-grid{grid-template-columns:repeat(3,1fr)}.map-layout{grid-template-columns:1fr}.about-grid{grid-template-columns:1fr}}
 @media(max-width:560px){header{padding:13px 16px}.brand{font-size:17px}nav{gap:13px}nav a{font-size:12px}nav a:nth-child(2){display:none}.hero{padding:48px 18px 55px}.hero-art{min-height:180px}.car{font-size:85px}.search-panel{margin: -22px 13px 0;flex-direction:column}.search-panel button{width:100%}.container{padding:0 16px}section{padding:48px 0}.section-title h2{font-size:26px}.network-grid{grid-template-columns:repeat(2,1fr);gap:10px}.network{padding:17px 8px}#map{height:350px}.about-card{min-height:190px}}
+
+/* EV BHARAT Phase 2: dark interface foundation */
+:root{--navy:#07131d;--green:#20c879;--bright:#52f0a5;--pale:#0c202b;--bg:#07131d;--ink:#e8f4f0;--muted:#9bb0b8;--line:#203844}
+body{background:var(--bg);color:var(--ink)}
+.hero{background:linear-gradient(135deg,#0b202b,#102f39)}
+.hero h1,.section-title h2,.map-info h3,.about-copy h2{color:#effff8}
+.hero p,.section-title p,.about-copy p{color:#a9bdc4}
+.search-panel,.network,.map-info{background:#10232e;border-color:#29414b;color:#e8f4f0}
+.search-panel input{background:#091923;color:#f3fff9;border-color:#29414b}
+.network h3{color:#effff8}.network p,.map-info p{color:#a9bdc4}
+.network-logo,.city-chip{background:#123b31;color:#7af0b4;border-color:#245d49}
+.city-chip:hover{background:#1b5943}
+.map-section{background:#091923}
+#map{border-color:#29414b}
+.map-note{color:#9bb0b8}
+.about-card{background:#102d39;border:1px solid #29414b}
+footer{background:#050e15;border-top:1px solid #203844}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -60,7 +78,7 @@ footer{background:var(--navy);color:white;padding:32px 22px}.footer-inner{max-wi
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map=L.map('map').setView([22.5,79],4.5);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
 const places=[{name:'Delhi',coords:[28.6139,77.2090]},{name:'Mumbai',coords:[19.0760,72.8777]},{name:'Chennai',coords:[13.0827,80.2707]},{name:'Bengaluru',coords:[12.9716,77.5946]},{name:'Hyderabad',coords:[17.3850,78.4867]}];
 const markers={};
 places.forEach(p=>{markers[p.name]=L.marker(p.coords).addTo(map).bindPopup(`<b>${p.name}</b><br>Demo EV charging area<br><small>Not live station data</small>`)});
