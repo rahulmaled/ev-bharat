@@ -38,6 +38,9 @@ body{background:var(--bg);color:var(--ink)}
 .about-card{background:#102d39;border:1px solid #29414b}
 footer{background:#050e15;border-top:1px solid #203844}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Real route planner */
+.route-box{margin:16px 0;padding:14px;background:#0b1b25;border:1px solid #29414b;border-radius:12px}.route-box h4{color:#effff8;margin-bottom:10px}.route-box input{width:100%;padding:11px;margin:5px 0 8px;border-radius:8px;border:1px solid #35515d;background:#07131d;color:#fff}.route-actions{display:flex;gap:8px;flex-wrap:wrap}.route-actions button{font-size:12px;padding:10px}.route-summary{font-size:13px;color:#8df0b8;margin-top:10px;line-height:1.5}.route-steps{margin-top:10px;max-height:190px;overflow:auto;color:#c7d8dc;font-size:12px;line-height:1.6;padding-left:20px}.route-line{color:#52f0a5}
 </style>
 </head>
 <body>
@@ -66,7 +69,7 @@ footer{background:#050e15;border-top:1px solid #203844}
 <section class="map-section" id="map-section"><div class="container">
  <div class="section-title"><h2>Find EV Chargers Across India</h2><p>Search across India by state, district, sub-district, city, town, village or PIN code.</p></div>
  <div class="map-layout">
-  <div class="map-info"><h3>Search every kind of location</h3><p>Enter a state, district, sub-district, city, town, village or PIN code. EV BHARAT will locate the place and look for mapped charging stations nearby.</p><div class="city-list"><button class="city-chip" data-city="Delhi">Delhi</button><button class="city-chip" data-city="Mumbai">Mumbai</button><button class="city-chip" data-city="Chennai">Chennai</button><button class="city-chip" data-city="Bengaluru">Bengaluru</button><button class="city-chip" data-city="Hyderabad">Hyderabad</button></div><p class="map-note">Place search uses OpenStreetMap geocoding. Official village and district directory data from the Government of India LGD should be imported in a later data-sync step for stronger administrative coverage. Charging-station map data can still be incomplete and is not live availability or verified pricing. <a href="https://lgdirectory.gov.in/" target="_blank" rel="noopener noreferrer" style="color:#70e6ad">Official LGD directory</a>.</p><p id="stationStatus" class="map-note" role="status">Enter any Indian location to search for mapped charging stations nearby.</p></div>
+  <div class="map-info"><h3>Search every kind of location</h3><p>Enter a state, district, sub-district, city, town, village or PIN code. EV BHARAT will locate the place and look for mapped charging stations nearby.</p><div class="route-box"><h4>Plan a real route</h4><input id="routeStart" placeholder="Starting point (or use my location)" aria-label="Starting point"><input id="routeEnd" placeholder="Destination city, village or address" aria-label="Destination"><div class="route-actions"><button id="useLocationBtn" type="button">Use my location</button><button id="routeBtn" type="button">Get route</button></div><p id="routeSummary" class="route-summary" role="status">Choose a start and destination to calculate a road route.</p><ol id="routeSteps" class="route-steps"></ol><a id="externalNav" href="#" target="_blank" rel="noopener noreferrer" style="display:none;color:#70e6ad;font-size:12px">Open turn-by-turn navigation in Google Maps ↗</a></div><div class="city-list"><button class="city-chip" data-city="Delhi">Delhi</button><button class="city-chip" data-city="Mumbai">Mumbai</button><button class="city-chip" data-city="Chennai">Chennai</button><button class="city-chip" data-city="Bengaluru">Bengaluru</button><button class="city-chip" data-city="Hyderabad">Hyderabad</button></div><p class="map-note">Place search uses OpenStreetMap geocoding. Official village and district directory data from the Government of India LGD should be imported in a later data-sync step for stronger administrative coverage. Charging-station map data can still be incomplete and is not live availability or verified pricing. <a href="https://lgdirectory.gov.in/" target="_blank" rel="noopener noreferrer" style="color:#70e6ad">Official LGD directory</a>.</p><p id="stationStatus" class="map-note" role="status">Enter any Indian location to search for mapped charging stations nearby.</p></div>
   <div><div id="map" aria-label="Map of India with demo EV charging markers"></div><p class="map-note">Map data © OpenStreetMap contributors.</p></div>
  </div>
 </div></section>
@@ -126,6 +129,57 @@ async function goCity(name){
 document.getElementById('searchBtn').addEventListener('click',()=>{const v=document.getElementById('citySearch').value.trim();if(v)goCity(v);else{document.getElementById('citySearch').focus();alert('Please enter a place, village, district or PIN code.')}});
 document.getElementById('citySearch').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()});
 document.querySelectorAll('.city-chip').forEach(b=>b.addEventListener('click',()=>goCity(b.dataset.city)));
+
+// Road routing uses OSRM's public demo routing service. It provides route previews,
+// not guaranteed live traffic, closures, or professional navigation guidance.
+let routeLine=null, userMarker=null, currentStart=null;
+async function findPlace(textValue){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=1&q='+encodeURIComponent(textValue+', India'));
+ if(!r.ok)throw new Error('Place lookup is temporarily unavailable.');
+ const a=await r.json();if(!a.length)throw new Error('Could not find: '+textValue);
+ return {lat:Number(a[0].lat),lon:Number(a[0].lon),label:a[0].display_name};
+}
+document.getElementById('useLocationBtn').addEventListener('click',()=>{
+ const out=document.getElementById('routeSummary');
+ if(!navigator.geolocation){out.textContent='This browser does not support location access.';return;}
+ out.textContent='Requesting your location permission…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  currentStart={lat:pos.coords.latitude,lon:pos.coords.longitude,label:'My current location'};
+  document.getElementById('routeStart').value='My current location';
+  out.textContent='Starting point set. Enter a destination and select Get route.';
+  if(userMarker)map.removeLayer(userMarker);
+  userMarker=L.circleMarker([currentStart.lat,currentStart.lon],{radius:8,color:'#fff',weight:2,fillColor:'#20c879',fillOpacity:1}).addTo(map).bindPopup('Your current location');
+  map.setView([currentStart.lat,currentStart.lon],13);
+ },()=>{out.textContent='Location permission was not granted or location is unavailable. Enter your starting place manually.';},{enableHighAccuracy:true,timeout:12000});
+});
+document.getElementById('routeBtn').addEventListener('click',async()=>{
+ const startText=document.getElementById('routeStart').value.trim();
+ const endText=document.getElementById('routeEnd').value.trim();
+ const summary=document.getElementById('routeSummary'),stepsEl=document.getElementById('routeSteps'),link=document.getElementById('externalNav');
+ if(!startText||!endText){summary.textContent='Enter both a starting point and destination, or use your current location.';return;}
+ summary.textContent='Finding places and calculating the road route…';stepsEl.innerHTML='';link.style.display='none';
+ try{
+  let start;
+  if(currentStart&&startText.toLowerCase()==='my current location')start=currentStart;
+  else start=await findPlace(startText);
+  const end=await findPlace(endText);
+  const url='https://router.project-osrm.org/route/v1/driving/'+start.lon+','+start.lat+';'+end.lon+','+end.lat+'?overview=full&geometries=geojson&steps=true';
+  const rr=await fetch(url);if(!rr.ok)throw new Error('Routing service is busy. Try again later.');
+  const data=await rr.json();if(data.code!=='Ok'||!data.routes.length)throw new Error('No driving route was found for these places.');
+  const route=data.routes[0],km=route.distance/1000,mins=Math.round(route.duration/60);
+  if(routeLine)map.removeLayer(routeLine);
+  routeLine=L.geoJSON({type:'Feature',geometry:route.geometry,properties:{}},{style:{color:'#52f0a5',weight:6,opacity:.9}}).addTo(map);
+  L.marker([start.lat,start.lon]).addTo(map).bindPopup('Route start');
+  L.marker([end.lat,end.lon]).addTo(map).bindPopup('Destination');
+  map.fitBounds(routeLine.getBounds(),{padding:[30,30]});
+  summary.textContent=km.toFixed(1)+' km · estimated '+(mins>=60?Math.floor(mins/60)+' hr '+mins%60+' min':mins+' min')+' · road route preview';
+  const instructions=[];route.legs.forEach(leg=>leg.steps.forEach(s=>{if(s.maneuver&&s.maneuver.type!=='arrive'){let road=s.name?' on '+s.name:'';let direction=s.maneuver.type==='turn'?'Turn '+(s.maneuver.modifier||''):s.maneuver.type.replaceAll('_',' ');instructions.push(direction+road+' ('+(s.distance>=1000?(s.distance/1000).toFixed(1)+' km':Math.round(s.distance)+' m')+')');}}));
+  instructions.slice(0,35).forEach(t=>{const li=document.createElement('li');li.textContent=t;stepsEl.appendChild(li);});
+  if(!instructions.length){const li=document.createElement('li');li.textContent='Follow the highlighted route to your destination.';stepsEl.appendChild(li);}
+  link.href='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(start.lat+','+start.lon)+'&destination='+encodeURIComponent(end.lat+','+end.lon)+'&travelmode=driving';
+  link.style.display='inline-block';
+ }catch(err){summary.textContent=err.message; if(routeLine){map.removeLayer(routeLine);routeLine=null;}}
+});
 setTimeout(()=>map.invalidateSize(),300);
 </script>
 </body>
