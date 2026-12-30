@@ -43,12 +43,14 @@ footer{background:#050e15;border-top:1px solid #203844}
 .route-box{margin:16px 0;padding:14px;background:#0b1b25;border:1px solid #29414b;border-radius:12px}.route-box h4{color:#effff8;margin-bottom:10px}.route-box input{width:100%;padding:11px;margin:5px 0 8px;border-radius:8px;border:1px solid #35515d;background:#07131d;color:#fff}.route-actions{display:flex;gap:8px;flex-wrap:wrap}.route-actions button{font-size:12px;padding:10px}.route-summary{font-size:13px;color:#8df0b8;margin-top:10px;line-height:1.5}.route-steps{margin-top:10px;max-height:190px;overflow:auto;color:#c7d8dc;font-size:12px;line-height:1.6;padding-left:20px}.route-line{color:#52f0a5}
 
 .map-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.map-tools button{font-size:12px;padding:10px 12px}.map-tools button.secondary{background:#254453}.map-tools button.secondary:hover{background:#31596b}.terrain-hint{font-size:11px;color:#9bb0b8;margin:8px 0 12px;line-height:1.5}
+
+.ai-trip-box{max-width:900px;margin:0 auto;padding:22px}.ai-trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ai-trip-grid label{display:flex;flex-direction:column;gap:6px;color:#c9dadd;font-size:12px;font-weight:700}.ai-trip-grid input,.ai-trip-grid select{width:100%;padding:11px;border-radius:8px;border:1px solid #35515d;background:#07131d;color:#fff;font:inherit}.ai-trip-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.ai-result{background:#102d39;border:1px solid #294b54;border-radius:10px;padding:13px;color:#d9eee7;font-size:13px;line-height:1.5}.ai-result strong{display:block;color:#52f0a5;font-size:18px;margin-bottom:3px}.ai-warning{grid-column:1/-1;color:#f3d69a;font-size:12px;line-height:1.5}@media(max-width:560px){.ai-trip-grid,.ai-trip-results{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
  <div class="brand"><span class="bolt">⚡</span> EV BHARAT</div>
- <nav><a href="#home">Home</a><a href="#networks">Charging Networks</a><a href="#map-section">Find Chargers</a><a href="#about">About</a></nav>
+ <nav><a href="#home">Home</a><a href="#networks">Charging Networks</a><a href="#map-section">Find Chargers</a><a href="#ai-trip-planner">AI Trip Planner</a><a href="#about">About</a></nav>
 </header>
 <main id="home">
 <section class="hero">
@@ -58,6 +60,28 @@ footer{background:#050e15;border-top:1px solid #203844}
  </div>
 </section>
 <div class="search-panel"><input id="citySearch" list="cities" placeholder="Search any state, district, town, city, village or PIN code" aria-label="Search any place in India"><datalist id="cities"><option>Chennai</option><option>Delhi</option><option>Mumbai</option><option>Bengaluru</option><option>Hyderabad</option></datalist><button id="searchBtn">Find Chargers →</button></div>
+
+<section id="ai-trip-planner"><div class="container">
+ <div class="section-title"><h2>AI EV Trip Planner</h2><p>Plan road journeys for electric cars, scooters, bikes, buses and commercial EVs. Estimate energy use with terrain elevation.</p></div>
+ <div class="route-box ai-trip-box">
+  <h4>Plan your electric journey</h4>
+  <div class="ai-trip-grid">
+   <label>Vehicle type<select id="aiVehicle"><option value="car">Electric car</option><option value="scooter">Electric scooter</option><option value="bike">Electric bike</option><option value="bus">Electric bus</option><option value="commercial">Electric commercial vehicle</option></select></label>
+   <label>Starting point<input id="aiStart" placeholder="e.g. Madurai or use current location"></label>
+   <label>Destination<input id="aiDestination" placeholder="e.g. Bengaluru"></label>
+   <label>Battery capacity (kWh)<input id="aiCapacity" type="number" min="1" step="0.1" value="40"></label>
+   <label>Current battery (%)<input id="aiSoc" type="number" min="1" max="100" value="100"></label>
+   <label>Energy use (Wh/km)<input id="aiEfficiency" type="number" min="10" step="1" value="160"></label>
+   <label>Vehicle + load mass (kg)<input id="aiMass" type="number" min="30" step="10" value="1800"></label>
+   <label>Battery reserve (%)<input id="aiReserve" type="number" min="0" max="50" value="15"></label>
+  </div>
+  <div class="route-actions"><button id="aiUseLocation" type="button">📍 Use my location</button><button id="aiPlanButton" type="button">Plan my EV trip</button></div>
+  <p id="aiTripStatus" class="route-summary" role="status">Enter your journey and vehicle details. Estimates are planning aids, not guaranteed range.</p>
+  <div id="aiTripResults" class="ai-trip-results" aria-live="polite"></div>
+  <a id="aiGoogleNav" href="#" target="_blank" rel="noopener noreferrer" style="display:none;color:#70e6ad;font-size:13px;margin-top:12px">Open Google Maps navigation for live traffic and guidance ↗</a>
+  <p class="terrain-hint">Elevation-based energy is an estimate using sampled route heights, vehicle mass and a simplified regeneration model. Road access restrictions for two-wheelers and heavy vehicles, live traffic, live charger status, exact toll charges and toll discounts are not yet connected. Check official signs and operator information.</p>
+ </div>
+</div></section>
 <section id="networks"><div class="container">
  <div class="section-title"><h2>Charging Networks</h2><p>Explore some of the EV charging networks operating in India.</p></div>
  <div class="network-grid">
@@ -214,7 +238,61 @@ document.getElementById('routeBtn').addEventListener('click',async()=>{
   link.style.display='inline-block';
  }catch(err){summary.textContent=err.message; if(routeLine){map.removeLayer(routeLine);routeLine=null;}}
 });
-setTimeout(()=>map.invalidateSize(),300);
+
+// AI EV trip planner: route preview + elevation-based energy estimate.
+// Public OSRM/Open-Elevation endpoints are community/demo services, not live traffic services.
+let aiTripLine=null,aiTripStart=null;
+const aiDefaults={car:{wh:160,mass:1800},scooter:{wh:35,mass:130},bike:{wh:28,mass:110},bus:{wh:1100,mass:13000},commercial:{wh:420,mass:6000}};
+document.getElementById('aiVehicle').addEventListener('change',e=>{
+ const d=aiDefaults[e.target.value];document.getElementById('aiEfficiency').value=d.wh;document.getElementById('aiMass').value=d.mass;
+});
+document.getElementById('aiUseLocation').addEventListener('click',()=>{
+ const s=document.getElementById('aiTripStatus');
+ if(!navigator.geolocation){s.textContent='Location is not supported by this browser.';return;}
+ s.textContent='Requesting location permission…';
+ navigator.geolocation.getCurrentPosition(p=>{
+  aiTripStart={lat:p.coords.latitude,lon:p.coords.longitude};
+  document.getElementById('aiStart').value='My current location';
+  s.textContent='Starting location set. Enter your destination.';
+ },()=>{s.textContent='Location unavailable or permission not granted. Enter a starting place manually.';},{enableHighAccuracy:true,timeout:15000});
+});
+async function aiGeocode(q){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=1&q='+encodeURIComponent(q+', India'));
+ if(!r.ok)throw new Error('Place search is temporarily unavailable.');
+ const a=await r.json();if(!a.length)throw new Error('Could not find '+q+'.');
+ return {lat:+a[0].lat,lon:+a[0].lon};
+}
+document.getElementById('aiPlanButton').addEventListener('click',async()=>{
+ const status=document.getElementById('aiTripStatus'),out=document.getElementById('aiTripResults'),nav=document.getElementById('aiGoogleNav');
+ const startText=document.getElementById('aiStart').value.trim(),endText=document.getElementById('aiDestination').value.trim();
+ const cap=+document.getElementById('aiCapacity').value,soc=+document.getElementById('aiSoc').value,wh=+document.getElementById('aiEfficiency').value,mass=+document.getElementById('aiMass').value,reserve=+document.getElementById('aiReserve').value;
+ if(!startText||!endText||![cap,soc,wh,mass,reserve].every(Number.isFinite)||cap<=0||soc<=0||soc>100||wh<=0||mass<=0||reserve<0||reserve>=soc){status.textContent='Check the journey and vehicle values. Battery reserve must be lower than current battery.';return;}
+ status.textContent='Calculating road route and sampling terrain elevation…';out.innerHTML='';nav.style.display='none';
+ try{
+  let a=(aiTripStart&&startText.toLowerCase()==='my current location')?aiTripStart:await aiGeocode(startText),b=await aiGeocode(endText);
+  const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=true';
+  const rr=await fetch(u);if(!rr.ok)throw new Error('Road routing service is busy. Try again.');
+  const rd=await rr.json();if(rd.code!=='Ok'||!rd.routes?.length)throw new Error('No road route found.');
+  const route=rd.routes[0],coords=route.geometry.coordinates,km=route.distance/1000;
+  const samples=Array.from({length:Math.min(30,coords.length)},(_,i)=>coords[Math.round(i*(coords.length-1)/(Math.min(30,coords.length)-1))]);
+  let gain=0,drop=0,elevationNote='Elevation service unavailable; energy estimate excludes terrain.';
+  try{
+   const er=await fetch('https://api.open-elevation.com/api/v1/lookup?locations='+samples.map(p=>p[1]+','+p[0]).join('|'));
+   if(er.ok){const ed=await er.json(),heights=(ed.results||[]).map(x=>x.elevation);for(let i=1;i<heights.length;i++){const delta=heights[i]-heights[i-1];if(delta>0)gain+=delta;else drop-=delta;}elevationNote='Sampled elevation gain '+Math.round(gain)+' m; descent '+Math.round(drop)+' m.';}
+  }catch(e){}
+  const climbKwh=(mass*9.81*gain/3600000)/0.82,regenKwh=(mass*9.81*drop/3600000)*0.55;
+  const baseKwh=km*wh/1000,used=Math.max(0,baseKwh+climbKwh-regenKwh),available=cap*soc/100,minimum=cap*reserve/100,remaining=available-used,percent=remaining/cap*100,needsCharge=remaining<minimum;
+  if(aiTripLine)map.removeLayer(aiTripLine);
+  aiTripLine=L.geoJSON({type:'Feature',geometry:route.geometry,properties:{}},{style:{color:'#52f0a5',weight:6,opacity:.9}}).addTo(map);
+  map.fitBounds(aiTripLine.getBounds(),{padding:[30,30]});
+  const fmt=n=>n.toLocaleString('en-IN',{maximumFractionDigits:1});
+  const cards=[['Road distance',fmt(km)+' km'],['Estimated drive time',fmt(route.duration/3600)+' hours'],['Estimated energy',fmt(used)+' kWh'],['Battery at arrival',fmt(percent)+'%'],['Elevation impact','+'+fmt(climbKwh)+' kWh climb / −'+fmt(regenKwh)+' kWh regen'],['Charging plan',needsCharge?'Charging stop needed':'Reserve target may be met']];
+  out.innerHTML=cards.map(x=>'<div class="ai-result"><strong>'+x[1]+'</strong>'+x[0]+'</div>').join('')+'<p class="ai-warning">'+elevationNote+' '+(needsCharge?'Estimated arrival battery is below your reserve. Add a compatible, verified charging stop before departure.':'This estimate suggests the selected reserve may be met, but real consumption can differ with speed, weather, traffic, load and road conditions.')+' Toll amount is not available from this route service; do not treat toll cost as zero.</p>';
+  nav.href='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.lat+','+a.lon)+'&destination='+encodeURIComponent(b.lat+','+b.lon)+'&travelmode=driving';nav.style.display='inline-block';
+  status.textContent='Trip estimate ready. Route drawn on the EV BHARAT map.';
+ }catch(err){status.textContent=err.message;}
+});
+\nsetTimeout(()=>map.invalidateSize(),300);
 </script>
 </body>
 </html>
