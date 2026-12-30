@@ -52,7 +52,7 @@ footer{background:#050e15;border-top:1px solid #203844}
   <div class="hero-art" aria-label="Electric vehicle illustration"><span class="energy">⚡</span><span class="car">🚙</span></div>
  </div>
 </section>
-<div class="search-panel"><input id="citySearch" list="cities" placeholder="Enter a city (e.g. Chennai, Delhi, Mumbai)" aria-label="Search city"><datalist id="cities"><option>Chennai</option><option>Delhi</option><option>Mumbai</option><option>Bengaluru</option><option>Hyderabad</option></datalist><button id="searchBtn">Find Chargers →</button></div>
+<div class="search-panel"><input id="citySearch" list="cities" placeholder="Search any state, district, town, city, village or PIN code" aria-label="Search any place in India"><datalist id="cities"><option>Chennai</option><option>Delhi</option><option>Mumbai</option><option>Bengaluru</option><option>Hyderabad</option></datalist><button id="searchBtn">Find Chargers →</button></div>
 <section id="networks"><div class="container">
  <div class="section-title"><h2>Charging Networks</h2><p>Explore some of the EV charging networks operating in India.</p></div>
  <div class="network-grid">
@@ -64,9 +64,9 @@ footer{background:#050e15;border-top:1px solid #203844}
  </div>
 </div></section>
 <section class="map-section" id="map-section"><div class="container">
- <div class="section-title"><h2>Find EV Chargers Across India</h2><p>Explore example locations on the map and search by city.</p></div>
+ <div class="section-title"><h2>Find EV Chargers Across India</h2><p>Search across India by state, district, sub-district, city, town, village or PIN code.</p></div>
  <div class="map-layout">
-  <div class="map-info"><h3>Explore locations</h3><p>Choose a city to move the map. Markers are illustrative project demo locations, not verified live charging stations.</p><div class="city-list"><button class="city-chip" data-city="Delhi">Delhi</button><button class="city-chip" data-city="Mumbai">Mumbai</button><button class="city-chip" data-city="Chennai">Chennai</button><button class="city-chip" data-city="Bengaluru">Bengaluru</button><button class="city-chip" data-city="Hyderabad">Hyderabad</button></div><p class="map-note">Search a city or district to find charging stations mapped by OpenStreetMap contributors. Coverage may be incomplete; this does not show live availability or verified prices.</p><p id="stationStatus" class="map-note" role="status">Search a location to load mapped charging stations.</p></div>
+  <div class="map-info"><h3>Search every kind of location</h3><p>Enter a state, district, sub-district, city, town, village or PIN code. EV BHARAT will locate the place and look for mapped charging stations nearby.</p><div class="city-list"><button class="city-chip" data-city="Delhi">Delhi</button><button class="city-chip" data-city="Mumbai">Mumbai</button><button class="city-chip" data-city="Chennai">Chennai</button><button class="city-chip" data-city="Bengaluru">Bengaluru</button><button class="city-chip" data-city="Hyderabad">Hyderabad</button></div><p class="map-note">Place search uses OpenStreetMap geocoding. Official village and district directory data from the Government of India LGD should be imported in a later data-sync step for stronger administrative coverage. Charging-station map data can still be incomplete and is not live availability or verified pricing. <a href="https://lgdirectory.gov.in/" target="_blank" rel="noopener noreferrer" style="color:#70e6ad">Official LGD directory</a>.</p><p id="stationStatus" class="map-note" role="status">Enter any Indian location to search for mapped charging stations nearby.</p></div>
   <div><div id="map" aria-label="Map of India with demo EV charging markers"></div><p class="map-note">Map data © OpenStreetMap contributors.</p></div>
  </div>
 </div></section>
@@ -100,7 +100,7 @@ async function goCity(name){
    const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=1&q='+encodeURIComponent(name+', India'));
    if(!geo.ok)throw new Error('Location search is temporarily unavailable.');
    const results=await geo.json();
-   if(!results.length)throw new Error('Location not found. Try another city or district name.');
+   if(!results.length)throw new Error('Location not found. Try another place, village, district or PIN code.');
    p={name:results[0].display_name.split(',')[0],coords:[Number(results[0].lat),Number(results[0].lon)]};
   }
   map.flyTo(p.coords,12,{duration:1.1});
@@ -123,7 +123,7 @@ async function goCity(name){
   statusEl.textContent=count+' mapped charging station(s) found within about 15 km of '+p.name+'. This is community map data, not live availability.';
  }catch(error){statusEl.textContent=error.message+' Demo markers are not shown as real stations.';}
 }
-document.getElementById('searchBtn').addEventListener('click',()=>{const v=document.getElementById('citySearch').value.trim();if(v)goCity(v);else{document.getElementById('citySearch').focus();alert('Please enter a city name.')}});
+document.getElementById('searchBtn').addEventListener('click',()=>{const v=document.getElementById('citySearch').value.trim();if(v)goCity(v);else{document.getElementById('citySearch').focus();alert('Please enter a place, village, district or PIN code.')}});
 document.getElementById('citySearch').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()});
 document.querySelectorAll('.city-chip').forEach(b=>b.addEventListener('click',()=>goCity(b.dataset.city)));
 setTimeout(()=>map.invalidateSize(),300);
