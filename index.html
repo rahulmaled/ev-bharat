@@ -41,6 +41,8 @@ footer{background:#050e15;border-top:1px solid #203844}
 
 /* Real route planner */
 .route-box{margin:16px 0;padding:14px;background:#0b1b25;border:1px solid #29414b;border-radius:12px}.route-box h4{color:#effff8;margin-bottom:10px}.route-box input{width:100%;padding:11px;margin:5px 0 8px;border-radius:8px;border:1px solid #35515d;background:#07131d;color:#fff}.route-actions{display:flex;gap:8px;flex-wrap:wrap}.route-actions button{font-size:12px;padding:10px}.route-summary{font-size:13px;color:#8df0b8;margin-top:10px;line-height:1.5}.route-steps{margin-top:10px;max-height:190px;overflow:auto;color:#c7d8dc;font-size:12px;line-height:1.6;padding-left:20px}.route-line{color:#52f0a5}
+
+.map-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.map-tools button{font-size:12px;padding:10px 12px}.map-tools button.secondary{background:#254453}.map-tools button.secondary:hover{background:#31596b}.terrain-hint{font-size:11px;color:#9bb0b8;margin:8px 0 12px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -67,7 +69,7 @@ footer{background:#050e15;border-top:1px solid #203844}
  <div class="section-title"><h2>Find EV Chargers Across India</h2><p>Search across India by state, district, sub-district, city, town, village or PIN code.</p></div>
  <div class="map-layout">
   <div class="map-info"><h3>Search every kind of location</h3><p>Enter a state, district, sub-district, city, town, village or PIN code. EV BHARAT will locate the place and look for mapped charging stations nearby.</p><div class="route-box"><h4>Plan a real route</h4><input id="routeStart" placeholder="Starting point (or use my location)" aria-label="Starting point"><input id="routeEnd" placeholder="Destination city, village or address" aria-label="Destination"><div class="route-actions"><button id="useLocationBtn" type="button">Use my location</button><button id="routeBtn" type="button">Get route</button></div><p id="routeSummary" class="route-summary" role="status">Choose a start and destination to calculate a road route.</p><ol id="routeSteps" class="route-steps"></ol><a id="externalNav" href="#" target="_blank" rel="noopener noreferrer" style="display:none;color:#70e6ad;font-size:12px">Open turn-by-turn navigation in Google Maps ↗</a></div><div class="city-list"><button class="city-chip" data-city="Delhi">Delhi</button><button class="city-chip" data-city="Mumbai">Mumbai</button><button class="city-chip" data-city="Chennai">Chennai</button><button class="city-chip" data-city="Bengaluru">Bengaluru</button><button class="city-chip" data-city="Hyderabad">Hyderabad</button></div><p class="map-note">Place search uses OpenStreetMap geocoding. The Government of India's monthly LGD datasets provide official state, district, sub-district and village codes, including village PIN-code records. The full LGD files still need to be imported into EV BHARAT's searchable location database; this static website does not yet contain every official village record. <a href="https://data.gov.in/catalog/local-government-directory-lgd" target="_blank" rel="noopener noreferrer" style="color:#70e6ad">Official LGD datasets</a>. Charging-station map data can still be incomplete and is not live availability.</p><p id="stationStatus" class="map-note" role="status">Enter any Indian location to search for mapped charging stations nearby.</p></div>
-  <div><div id="map" aria-label="Map of India with demo EV charging markers"></div><p class="map-note">Map data © OpenStreetMap contributors.</p></div>
+  <div><div class="map-tools"><button id="nearbyBtn" type="button">📍 Chargers near me</button><button id="terrainBtn" class="secondary" type="button">⛰️ Terrain map: Off</button><button id="earth3dBtn" class="secondary" type="button">🌐 Open 3D terrain</button></div><p class="terrain-hint">Terrain map shows hills and elevation shading. Open 3D terrain launches Google Earth for a perspective 3D view; 3D view is provided by Google Earth, not embedded in this map.</p><div id="map" aria-label="Map of India with demo EV charging markers"></div><p class="map-note">Map data © OpenStreetMap contributors.</p></div>
  </div>
 </div></section>
 <section id="about"><div class="container about-grid">
@@ -79,7 +81,18 @@ footer{background:#050e15;border-top:1px solid #203844}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map=L.map('map').setView([22.5,79],4.5);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+const darkTiles=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+const topoTiles=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'Map data &copy; OpenStreetMap contributors, SRTM | Map style &copy; OpenTopoMap'});
+let terrainEnabled=false;
+document.getElementById('terrainBtn').addEventListener('click',()=>{
+ terrainEnabled=!terrainEnabled;
+ if(terrainEnabled){map.removeLayer(darkTiles);topoTiles.addTo(map);document.getElementById('terrainBtn').textContent='⛰️ Terrain map: On';}
+ else{map.removeLayer(topoTiles);darkTiles.addTo(map);document.getElementById('terrainBtn').textContent='⛰️ Terrain map: Off';}
+});
+document.getElementById('earth3dBtn').addEventListener('click',()=>{
+ const center=map.getCenter();
+ window.open('https://earth.google.com/web/@'+center.lat+','+center.lng+',1800a,2500d,35y,0h,0t,0r','_blank','noopener');
+});
 const places=[
 {name:'Delhi',coords:[28.6139,77.2090]},{name:'Mumbai',coords:[19.0760,72.8777]},
 {name:'Chennai',coords:[13.0827,80.2707]},{name:'Bengaluru',coords:[12.9716,77.5946]},
@@ -123,6 +136,30 @@ async function goCity(name){
   statusEl.textContent=count+' mapped charging station(s) found within about 15 km of '+p.name+'. This is community map data, not live availability.';
  }catch(error){statusEl.textContent=error.message+' Demo markers are not shown as real stations.';}
 }
+document.getElementById('nearbyBtn').addEventListener('click',()=>{
+ statusEl.textContent='Requesting location permission to find nearby mapped chargers…';
+ if(!navigator.geolocation){statusEl.textContent='This browser does not support location access. Search for your place instead.';return;}
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const lat=pos.coords.latitude,lon=pos.coords.longitude;
+  map.flyTo([lat,lon],14,{duration:1});
+  if(userMarker)map.removeLayer(userMarker);
+  userMarker=L.circleMarker([lat,lon],{radius:8,color:'#fff',weight:2,fillColor:'#20c879',fillOpacity:1}).addTo(map).bindPopup('Your current location');
+  statusEl.textContent='Searching mapped charging stations within 15 km…';
+  try{
+   const q='[out:json][timeout:25];(node["amenity"="charging_station"](around:15000,'+lat+','+lon+');way["amenity"="charging_station"](around:15000,'+lat+','+lon+');relation["amenity"="charging_station"](around:15000,'+lat+','+lon+'););out center tags;';
+   const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));
+   if(!r.ok)throw new Error('Nearby map data service is busy. Please try again.');
+   const d=await r.json();stationLayer.clearLayers();let n=0;
+   d.elements.forEach(item=>{
+    const point=item.lat!==undefined?[item.lat,item.lon]:item.center?[item.center.lat,item.center.lon]:null;if(!point)return;
+    const t=item.tags||{},safe=x=>String(x).replace(/[<>&"]/g,'');
+    const title=safe(t.name||'Charging station (unnamed)'),op=safe(t.operator||t.brand||'Operator not listed'),power=safe(t['socket:output']||t['capacity:charging']||'Not listed');
+    L.marker(point).bindPopup('<b>'+title+'</b><br>'+op+'<br><small>Power: '+power+'<br>Community map data — verify with operator</small>').addTo(stationLayer);n++;
+   });
+   statusEl.textContent=n+' mapped charging station(s) found within 15 km of your location. This is not guaranteed to include every station or show live availability.';
+  }catch(e){statusEl.textContent=e.message;}
+ },()=>{statusEl.textContent='Location permission was not granted or your location is unavailable. You can search for a place manually.';},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+});
 document.getElementById('searchBtn').addEventListener('click',()=>{const v=document.getElementById('citySearch').value.trim();if(v)goCity(v);else{document.getElementById('citySearch').focus();alert('Please enter a place, village, district or PIN code.')}});
 document.getElementById('citySearch').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()});
 document.querySelectorAll('.city-chip').forEach(b=>b.addEventListener('click',()=>goCity(b.dataset.city)));
